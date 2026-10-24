@@ -38,13 +38,13 @@ desks with several Macs behind one KVM switch, where every screen looks the same
 On each Mac:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/arik-web/mac-label/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/arik-web/computer-label/main/scripts/install.sh | bash
 ```
 
 That downloads the latest release into `/Applications`, clears the quarantine
 flag (the app is ad-hoc signed, not notarized) and starts it. Run it again to update.
 
-Or grab `MacLabel.zip` from [Releases](https://github.com/arik-web/mac-label/releases)
+Or grab `MacLabel.zip` from [Releases](https://github.com/arik-web/computer-label/releases)
 and unzip it into `/Applications`.
 
 ## Build

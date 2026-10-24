@@ -1,12 +1,12 @@
 #!/bin/bash
 #
 # Installs the latest MacLabel release on this Mac.
-#   curl -fsSL https://raw.githubusercontent.com/arik-web/mac-label/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/arik-web/computer-label/main/scripts/install.sh | bash
 # Or, from a checkout after scripts/build-app.sh:  scripts/install.sh --local
 
 set -euo pipefail
 
-REPO="arik-web/mac-label"
+REPO="arik-web/computer-label"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
