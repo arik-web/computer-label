@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 // Plain executable test runner: XCTest ships only with Xcode, not the
 // Command Line Tools. Run via scripts/test.sh.
@@ -131,6 +131,51 @@ check(LoginLabel.uninstallScript().contains("defaults delete"), "uninstall clear
 // centered origin for the baked lock label
 let origin = Settings.centeredOrigin(container: CGSize(width: 1000, height: 800), box: CGSize(width: 200, height: 100))
 check(origin.x == 400 && origin.y == 350, "box centered in container")
+
+// baked wallpaper size: fills the screen, never upscales
+let uhd = CGSize(width: 3840, height: 2160)
+check(Settings.bakeMaxPixelSize(image: CGSize(width: 30720, height: 17280), screenPixels: uhd) == 3840, "huge wallpaper shrinks to screen")
+check(Settings.bakeMaxPixelSize(image: uhd, screenPixels: uhd) == 3840, "matching wallpaper keeps size")
+check(Settings.bakeMaxPixelSize(image: CGSize(width: 1920, height: 1080), screenPixels: uhd) == 1920, "small wallpaper not upscaled")
+check(Settings.bakeMaxPixelSize(image: CGSize(width: 6000, height: 8000), screenPixels: uhd) == 5120, "portrait wallpaper still fills width")
+
+// a baked copy is never used as an original
+let bakedDir = "/U/MacLabel"
+func resolve(_ current: [String], _ stored: [String]) -> [String] {
+    Settings.wallpaperSources(current: current, stored: stored, bakedDirectory: bakedDir, fallback: "/default.heic")
+}
+let bakedPath = bakedDir + "/lock-wallpaper-1.jpg"
+check(resolve(["/a.jpg", "/b.jpg"], ["/old.jpg", "/b.jpg"]) == ["/a.jpg", "/b.jpg"], "current wallpaper wins")
+check(resolve(["/a.jpg", bakedPath], ["/a.jpg", "/b.jpg"]) == ["/a.jpg", "/b.jpg"], "baked resolves to stored original")
+check(resolve(["/a.jpg", bakedPath], ["/a.jpg", bakedPath]) == ["/a.jpg", "/a.jpg"], "baked stored original uses other screen")
+check(resolve([bakedPath], [bakedPath]) == ["/default.heic"], "no real wallpaper uses system default")
+check(resolve(["/U/MacLabelPhotos/x.jpg"], []) == ["/U/MacLabelPhotos/x.jpg"], "similar folder name is not baked")
+check(Settings.mergedOriginals(sources: ["/a.jpg"], stored: ["/old.jpg", "/b.jpg"]) == ["/a.jpg", "/b.jpg"], "unplugged screen keeps its original")
+check(Settings.mergedOriginals(sources: ["/a.jpg", "/b.jpg"], stored: ["/a.jpg"]) == ["/a.jpg", "/b.jpg"], "new screen adds its original")
+
+check(Settings.mergedOriginals(sources: ["/a.jpg", ""], stored: ["/a.jpg", "/b.jpg"]) == ["/a.jpg", "/b.jpg"], "unknown wallpaper keeps stored original")
+
+// baking keeps real pixel size (was doubled on Retina) and draws the label
+func bakedSize(_ width: Int, _ height: Int) -> NSBitmapImageRep? {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("maclabel-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try! NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])!.write(to: url)
+    return LockImage.jpeg(wallpaperPath: url.path, screenSize: CGSize(width: 400, height: 200), screenScale: 2,
+                          label: LockImage.Label(name: "MMMM", colorHex: "FFFFFF", fontSize: 60, backgroundOpacity: 0))
+        .flatMap(NSBitmapImageRep.init(data:))
+}
+let same = bakedSize(800, 400), large = bakedSize(3200, 1600)
+check(same?.pixelsWide == 800 && same?.pixelsHigh == 400, "bake keeps pixel size")
+check(large?.pixelsWide == 800 && large?.pixelsHigh == 400, "bake shrinks large wallpaper")
+func brightPixels(_ rep: NSBitmapImageRep?) -> Int {
+    guard let rep = rep else { return 0 }
+    return (0..<rep.pixelsWide).filter { (rep.colorAt(x: $0, y: rep.pixelsHigh / 2)?.brightnessComponent ?? 0) > 0.8 }.count
+}
+check(brightPixels(same) > 20, "label drawn in the center")
+check(LockImage.jpeg(wallpaperPath: "/missing.jpg", screenSize: uhd, screenScale: 1,
+                     label: LockImage.Label(name: "x", colorHex: "FFFFFF", fontSize: 20, backgroundOpacity: 0)) == nil, "missing wallpaper gives nil")
 
 print(failures == 0 ? "OK all tests passed" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

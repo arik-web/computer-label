@@ -101,6 +101,35 @@ struct Settings {
             .joined(separator: "|")
     }
 
+    /// The real wallpaper of each screen. A baked copy is never a source:
+    /// drawing on our own output would grow it on every bake. Falls back to
+    /// the stored original, then another screen's wallpaper, then `fallback`.
+    static func wallpaperSources(current: [String], stored: [String],
+                                 bakedDirectory: String, fallback: String) -> [String] {
+        func isReal(_ path: String) -> Bool { !path.isEmpty && !path.hasPrefix(bakedDirectory + "/") }
+        let substitute = current.first(where: isReal) ?? stored.first(where: isReal) ?? fallback
+        return current.enumerated().map { index, path in
+            if path.isEmpty || isReal(path) { return path }
+            return stored.indices.contains(index) && isReal(stored[index]) ? stored[index] : substitute
+        }
+    }
+
+    /// Originals to store: the connected screens' sources, plus the entries
+    /// of screens that are unplugged now and can come back. An unknown
+    /// (empty) source keeps the stored entry.
+    static func mergedOriginals(sources: [String], stored: [String]) -> [String] {
+        sources.enumerated().map { index, source in
+            source.isEmpty && stored.indices.contains(index) ? stored[index] : source
+        } + stored.dropFirst(sources.count)
+    }
+
+    /// Longest side, in pixels, for a wallpaper that fills the screen
+    /// without being larger than needed. Never upscales.
+    static func bakeMaxPixelSize(image: CGSize, screenPixels: CGSize) -> Int {
+        let fill = max(screenPixels.width / image.width, screenPixels.height / image.height)
+        return Int((max(image.width, image.height) * min(fill, 1)).rounded(.up))
+    }
+
     /// Top-left corner that centers a box in a container. Centered, so
     /// wallpaper fill-cropping at the edges can never cut the label off.
     static func centeredOrigin(container: CGSize, box: CGSize) -> CGPoint {

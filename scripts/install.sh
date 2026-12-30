@@ -18,6 +18,8 @@ else
 fi
 
 pkill -x MacLabel 2>/dev/null || true
+# Wait for the old process to exit, or `open` fails with error -600.
+for _ in $(seq 50); do pgrep -x MacLabel >/dev/null || break; sleep 0.2; done
 rm -rf /Applications/MacLabel.app
 ditto -x -k "$TMP/MacLabel.zip" /Applications
 # Ad-hoc signed, not notarized: clear quarantine so Gatekeeper lets it open.
